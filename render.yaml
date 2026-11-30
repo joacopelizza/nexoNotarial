@@ -2,6 +2,7 @@ services:
   - type: web
     name: nexo-notarial-prototipo
     runtime: docker
+    plan: free
     dockerfilePath: ./Dockerfile.api
     dockerContext: .
     healthCheckPath: /api/salud
