@@ -14,6 +14,8 @@ import { apiRouter } from './routes/api.routes';
 import { filesRouter } from './routes/files.routes';
 import { errorHandler } from './middleware/error-handler';
 import { requireAuth, requireCsrf } from './middleware/security';
+import { demoRouter } from './routes/demo.routes';
+import path from 'node:path';
 
 const SequelizeStore = connectSessionSequelize(session.Store);
 const sessionStore = new SequelizeStore({
@@ -33,7 +35,7 @@ app.use(
   session({
     name: 'nexo.sid',
     secret: config.SESSION_SECRET,
-    store: sessionStore,
+    ...(config.DEMO_MODE ? {} : { store: sessionStore }),
     resave: false,
     saveUninitialized: false,
     cookie: {
@@ -45,18 +47,30 @@ app.use(
   }),
 );
 app.get('/api/salud', (_req, res) => res.json({ estado: 'ok' }));
-app.use(
-  '/api/auth',
-  rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: true, legacyHeaders: false }),
-  authRouter,
-);
-app.use('/api', requireAuth, (req, res, next) =>
-  ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && !req.path.startsWith('/auth/')
-    ? requireCsrf(req, res, next)
-    : next(),
-);
-app.use('/api', apiRouter);
-app.use('/api/archivos', filesRouter);
+app.get('/api/v1/salud', (_req, res) => res.json({ estado: 'ok' }));
+if (config.DEMO_MODE) {
+  app.use('/api/v1', demoRouter);
+  app.use('/api', demoRouter);
+}
+for (const prefix of ['/api', '/api/v1']) {
+  app.use(
+    `${prefix}/auth`,
+    rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: true, legacyHeaders: false }),
+    authRouter,
+  );
+  app.use(prefix, requireAuth, (req, res, next) =>
+    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && !req.path.startsWith('/auth/')
+      ? requireCsrf(req, res, next)
+      : next(),
+  );
+  app.use(prefix, apiRouter);
+  app.use(`${prefix}/archivos`, filesRouter);
+}
+if (config.DEMO_MODE && config.NODE_ENV === 'production') {
+  const webRoot = path.resolve(__dirname, '../web-dist');
+  app.use(express.static(webRoot));
+  app.get('*', (_req, res) => res.sendFile(path.join(webRoot, 'index.html')));
+}
 app.use((_req, res) => res.status(404).json({ error: 'Recurso no encontrado.' }));
 app.use(errorHandler);
 
@@ -84,7 +98,7 @@ async function initialize(): Promise<void> {
 }
 
 if (require.main === module) {
-  initialize()
+  (config.DEMO_MODE ? Promise.resolve() : initialize())
     .then(() =>
       app.listen(config.PORT, () =>
         console.info(`API Nexo Notarial escuchando en puerto ${config.PORT}`),

@@ -18,6 +18,34 @@ import { documentInputSchema, documentStates, isPossibleDuplicate } from '../dom
 
 export const apiRouter = Router();
 
+function listOptions(req: import('express').Request, searchable: string[]) {
+  const pageValue = req.query.page ?? req.query['$page'];
+  const limitValue = req.query.limit;
+  const paginated = pageValue !== undefined || limitValue !== undefined;
+  const page = Math.max(1, Number(pageValue) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
+  const q = String(req.query.q ?? '').trim();
+  const where = q
+    ? { [Op.or]: searchable.map((field) => ({ [field]: { [Op.iLike]: `%${q}%` } })) }
+    : undefined;
+  const requestedSort = String(req.query.sortBy ?? searchable[0]);
+  const sortBy = searchable.includes(requestedSort) ? requestedSort : (searchable[0] ?? 'id');
+  const order = String(req.query.order ?? 'asc').toLowerCase() === 'desc' ? 'DESC' : 'ASC';
+  return { paginated, page, limit, where, sortBy, order };
+}
+
+function sendList(
+  res: import('express').Response,
+  rows: unknown[],
+  total: number,
+  page: number,
+  limit: number,
+  paginated: boolean,
+) {
+  if (!paginated) return res.json(rows);
+  return res.json({ rows, total, page, limit, totalPages: Math.ceil(total / limit) });
+}
+
 async function ensureRelationIds(
   personIds: string[] = [],
   categoryIds: string[] = [],
@@ -54,14 +82,35 @@ const personInput = z.object({
 
 apiRouter.get('/estados', (_req, res) => res.json(documentStates));
 
-apiRouter.get('/legajos', async (_req, res, next) => {
+apiRouter.get('/legajos', async (req, res, next) => {
   try {
-    res.json(
-      await Legajo.findAll({
-        include: [{ model: DocumentRecord, as: 'documentos', attributes: ['id'] }],
-        order: [['numero', 'ASC']],
-      }),
-    );
+    const options = listOptions(req, ['numero']);
+    const result = await Legajo.findAndCountAll({
+      where: options.where,
+      include: [{ model: DocumentRecord, as: 'documentos', attributes: ['id'] }],
+      order: [[options.sortBy, options.order]],
+      ...(options.paginated
+        ? { limit: options.limit, offset: (options.page - 1) * options.limit, distinct: true }
+        : {}),
+    });
+    sendList(res, result.rows, result.count, options.page, options.limit, options.paginated);
+  } catch (e) {
+    next(e);
+  }
+});
+apiRouter.get('/legajos/:id', async (req, res, next) => {
+  try {
+    const row = await Legajo.findByPk(req.params.id, {
+      include: [
+        {
+          model: DocumentRecord,
+          as: 'documentos',
+          attributes: ['id', 'titulo', 'numero', 'estado'],
+        },
+      ],
+    });
+    if (!row) throw httpError(404, 'Legajo no encontrado.');
+    res.json(row);
   } catch (e) {
     next(e);
   }
@@ -98,13 +147,24 @@ apiRouter.delete('/legajos/:id', async (req, res, next) => {
 
 apiRouter.get('/personas', async (req, res, next) => {
   try {
-    const q = String(req.query.q ?? '').trim();
-    res.json(
-      await Person.findAll({
-        where: q ? { nombre: { [Op.iLike]: `%${q}%` } } : undefined,
-        order: [['nombre', 'ASC']],
-      }),
-    );
+    const options = listOptions(req, ['nombre', 'identificacion', 'email', 'telefono']);
+    const result = await Person.findAndCountAll({
+      where: options.where,
+      order: [[options.sortBy, options.order]],
+      ...(options.paginated
+        ? { limit: options.limit, offset: (options.page - 1) * options.limit }
+        : {}),
+    });
+    sendList(res, result.rows, result.count, options.page, options.limit, options.paginated);
+  } catch (e) {
+    next(e);
+  }
+});
+apiRouter.get('/personas/:id', async (req, res, next) => {
+  try {
+    const row = await Person.findByPk(req.params.id);
+    if (!row) throw httpError(404, 'Persona no encontrada.');
+    res.json(row);
   } catch (e) {
     next(e);
   }
@@ -256,8 +316,11 @@ apiRouter.put('/prioridades', async (req, res, next) => {
 
 apiRouter.get('/documentos', async (req, res, next) => {
   try {
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize) || 25));
+    const page = Math.max(1, Number(req.query.page ?? req.query['$page']) || 1);
+    const pageSize = Math.min(
+      100,
+      Math.max(1, Number(req.query.pageSize ?? req.query.limit) || 25),
+    );
     const search = String(req.query.q ?? '').trim();
     const clauses: WhereOptions[] = [];
     if (search)
@@ -288,10 +351,11 @@ apiRouter.get('/documentos', async (req, res, next) => {
       }
       Object.assign(where, { [dateField]: range });
     }
-    const orderKey = String(req.query.sort ?? 'fechaIncorporacion');
+    const orderKey = String(req.query.sort ?? req.query.sortBy ?? 'fechaIncorporacion');
     const allowed = ['fechaIncorporacion', 'titulo', 'numero', 'fechaEmision', 'estado'];
     const order = allowed.includes(orderKey) ? orderKey : 'fechaIncorporacion';
-    const direction = String(req.query.direction).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+    const direction =
+      String(req.query.direction ?? req.query.order).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
     const includes = [
       { model: Legajo, as: 'legajo', attributes: ['id', 'numero'] },
       { model: Priority, as: 'prioridad', attributes: ['id', 'nombre', 'orden'] },

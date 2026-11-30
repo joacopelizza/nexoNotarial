@@ -122,6 +122,13 @@ button:disabled {
   align-items: center;
   font-size: 12px;
 }
+.profile-button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
 .profile small,
 .subline {
   display: block;
@@ -176,6 +183,11 @@ button:disabled {
   max-width: 1500px;
   margin: auto;
   padding: 30px 42px 56px;
+}
+.app-footer {
+  padding: 18px 34px 24px;
+  color: #718079;
+  font-size: 12px;
 }
 .welcome {
   background: #1d4c3c;
@@ -454,6 +466,13 @@ td b {
 .inline-form {
   display: flex;
   gap: 9px;
+}
+.people-form {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.people-form input {
+  min-width: 145px;
 }
 .inline-form input,
 .inline-form select,

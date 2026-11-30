@@ -1,21 +1,60 @@
 {
   "info": {
     "name": "Nexo Notarial API",
-    "description": "Requests de autenticación y gestión documental. Definí variables locales; no guardar credenciales reales en la colección.",
+    "description": "Colección de la API Nexo Notarial. Importá también Nexo-Notarial.local.postman_environment.json y seleccioná el entorno. Para Docker completo usá http://localhost:8080/api; para API ejecutada con npm run dev usá http://localhost:3000/api. Completá username y password en el entorno. Primero ejecutá Salud y luego Login; Postman guarda la cookie de sesión y el token CSRF.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080/api" },
-    { "key": "csrfToken", "value": "" },
-    { "key": "legajoId", "value": "" },
-    { "key": "documentoId", "value": "" },
-    { "key": "prioridadId", "value": "" },
-    { "key": "personaId", "value": "" },
-    { "key": "categoriaId", "value": "" },
-    { "key": "etiquetaId", "value": "" },
-    { "key": "archivoId", "value": "" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api"
+    },
+    {
+      "key": "csrfToken",
+      "value": ""
+    },
+    {
+      "key": "legajoId",
+      "value": ""
+    },
+    {
+      "key": "documentoId",
+      "value": ""
+    },
+    {
+      "key": "prioridadId",
+      "value": ""
+    },
+    {
+      "key": "personaId",
+      "value": ""
+    },
+    {
+      "key": "categoriaId",
+      "value": ""
+    },
+    {
+      "key": "etiquetaId",
+      "value": ""
+    },
+    {
+      "key": "archivoId",
+      "value": ""
+    }
   ],
   "item": [
+    {
+      "name": "Salud",
+      "item": [
+        {
+          "name": "Comprobar que la API responde",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/salud"
+          }
+        }
+      ]
+    },
     {
       "name": "Autenticación",
       "item": [
@@ -34,7 +73,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\"identifier\":\"{{username}}\",\"password\":\"{{password}}\"}"
@@ -42,7 +86,13 @@
             "url": "{{baseUrl}}/auth/login"
           }
         },
-        { "name": "Sesión actual", "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" } },
+        {
+          "name": "Sesión actual",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
         {
           "name": "Token CSRF",
           "event": [
@@ -54,14 +104,25 @@
               }
             }
           ],
-          "request": { "method": "GET", "url": "{{baseUrl}}/auth/csrf" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/csrf"
+          }
         },
         {
           "name": "Solicitar recuperación",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"email\":\"{{email}}\"}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{email}}\"}"
+            },
             "url": "{{baseUrl}}/auth/recuperacion"
           }
         },
@@ -69,7 +130,12 @@
           "name": "Restablecer contraseña con token",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\"token\":\"{{recoveryToken}}\",\"password\":\"{{newPassword}}\"}"
@@ -81,7 +147,12 @@
           "name": "Cerrar sesión",
           "request": {
             "method": "POST",
-            "header": [{ "key": "X-CSRF-Token", "value": "{{csrfToken}}" }],
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/auth/logout"
           }
         }
@@ -90,16 +161,31 @@
     {
       "name": "Legajos",
       "item": [
-        { "name": "Listar legajos", "request": { "method": "GET", "url": "{{baseUrl}}/legajos" } },
+        {
+          "name": "Listar legajos",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/legajos"
+          }
+        },
         {
           "name": "Crear legajo",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
             ],
-            "body": { "mode": "raw", "raw": "{\"numero\":\"2026-001\"}" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"numero\":\"2026-001\"}"
+            },
             "url": "{{baseUrl}}/legajos"
           }
         },
@@ -108,10 +194,19 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
             ],
-            "body": { "mode": "raw", "raw": "{\"numero\":\"2026-002\"}" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"numero\":\"2026-002\"}"
+            },
             "url": "{{baseUrl}}/legajos/{{legajoId}}"
           }
         },
@@ -119,7 +214,12 @@
           "name": "Eliminar legajo y documentos",
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "X-CSRF-Token", "value": "{{csrfToken}}" }],
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/legajos/{{legajoId}}"
           }
         }
@@ -137,15 +237,24 @@
         },
         {
           "name": "Consultar estados",
-          "request": { "method": "GET", "url": "{{baseUrl}}/estados" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/estados"
+          }
         },
         {
           "name": "Crear documento",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -156,7 +265,10 @@
         },
         {
           "name": "Consultar documento",
-          "request": { "method": "GET", "url": "{{baseUrl}}/documentos/{{documentoId}}" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/documentos/{{documentoId}}"
+          }
         },
         {
           "name": "Comprobar posibles duplicados",
@@ -170,10 +282,19 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
             ],
-            "body": { "mode": "raw", "raw": "{\"estado\":\"En revisión\"}" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"estado\":\"En revisión\"}"
+            },
             "url": "{{baseUrl}}/documentos/{{documentoId}}"
           }
         },
@@ -181,7 +302,12 @@
           "name": "Eliminar documento",
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "X-CSRF-Token", "value": "{{csrfToken}}" }],
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/documentos/{{documentoId}}"
           }
         }
@@ -192,15 +318,24 @@
       "item": [
         {
           "name": "Listar personas",
-          "request": { "method": "GET", "url": "{{baseUrl}}/personas" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/personas"
+          }
         },
         {
           "name": "Crear persona",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -214,8 +349,14 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -228,7 +369,12 @@
           "name": "Eliminar persona",
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "X-CSRF-Token", "value": "{{csrfToken}}" }],
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/personas/{{personaId}}"
           }
         }
@@ -239,33 +385,57 @@
       "item": [
         {
           "name": "Listar categorías",
-          "request": { "method": "GET", "url": "{{baseUrl}}/categorias" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/categorias"
+          }
         },
         {
           "name": "Crear categoría",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
             ],
-            "body": { "mode": "raw", "raw": "{\"nombre\":\"Escrituras\",\"parentId\":null}" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nombre\":\"Escrituras\",\"parentId\":null}"
+            },
             "url": "{{baseUrl}}/categorias"
           }
         },
         {
           "name": "Listar etiquetas",
-          "request": { "method": "GET", "url": "{{baseUrl}}/etiquetas" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/etiquetas"
+          }
         },
         {
           "name": "Crear etiqueta",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
             ],
-            "body": { "mode": "raw", "raw": "{\"nombre\":\"Urgente\"}" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nombre\":\"Urgente\"}"
+            },
             "url": "{{baseUrl}}/etiquetas"
           }
         },
@@ -273,7 +443,12 @@
           "name": "Eliminar etiqueta",
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "X-CSRF-Token", "value": "{{csrfToken}}" }],
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/etiquetas/{{etiquetaId}}"
           }
         },
@@ -282,8 +457,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -296,7 +477,12 @@
           "name": "Eliminar categoría",
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "X-CSRF-Token", "value": "{{csrfToken}}" }],
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/categorias/{{categoriaId}}"
           }
         }
@@ -307,15 +493,24 @@
       "item": [
         {
           "name": "Consultar cinco prioridades",
-          "request": { "method": "GET", "url": "{{baseUrl}}/prioridades" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/prioridades"
+          }
         },
         {
           "name": "Renombrar y reordenar los cinco niveles",
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -333,23 +528,42 @@
           "name": "Subir archivo",
           "request": {
             "method": "POST",
-            "header": [{ "key": "X-CSRF-Token", "value": "{{csrfToken}}" }],
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
             "body": {
               "mode": "formdata",
-              "formdata": [{ "key": "archivo", "type": "file", "src": "" }]
+              "formdata": [
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
             },
             "url": "{{baseUrl}}/archivos/documentos/{{documentoId}}/archivos"
           }
         },
         {
           "name": "Vista previa",
-          "request": { "method": "GET", "url": "{{baseUrl}}/archivos/{{archivoId}}/vista-previa" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/archivos/{{archivoId}}/vista-previa"
+          }
         },
         {
           "name": "Eliminar archivo",
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "X-CSRF-Token", "value": "{{csrfToken}}" }],
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/archivos/{{archivoId}}"
           }
         }
