@@ -66,7 +66,7 @@ for (const prefix of ['/api', '/api/v1']) {
   app.use(prefix, apiRouter);
   app.use(`${prefix}/archivos`, filesRouter);
 }
-if (config.DEMO_MODE && config.NODE_ENV === 'production') {
+if (config.DEMO_MODE && config.NODE_ENV === 'production' && config.SERVE_FRONTEND) {
   const webRoot = path.resolve(__dirname, '../web-dist');
   app.use(express.static(webRoot));
   app.get('*', (_req, res) => res.sendFile(path.join(webRoot, 'index.html')));
