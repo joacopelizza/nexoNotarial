@@ -4,10 +4,6 @@ Prototipo navegable para la gestión documental de una escribanía. El modo de e
 
 ## Documentación y entregables
 
-- [Matriz de requisitos y convenciones](docs/requisitos-prototipo.md)
-- [Documentación de la API](docs/api.md)
-- [Guía de despliegue](docs/deploy.md)
-- [Diagrama entidad-relación](docs/entidad-relacion.svg)
 - Colección y ambiente Postman: [`postman/Nexo-Notarial.postman_collection.json`](postman/Nexo-Notarial.postman_collection.json) y [`postman/Nexo-Notarial.local.postman_environment.json`](postman/Nexo-Notarial.local.postman_environment.json)
 - Variables de entorno de ejemplo: [`sample.env`](sample.env) y [`.env.example`](.env.example)
 
@@ -79,4 +75,4 @@ El workflow [`.github/workflows/quality.yml`](.github/workflows/quality.yml) eje
 
 - **Ramas:** `main` (producción), `dev` (desarrollo) y rama individual por alumno/ticket (`alumno/<nombre-o-legajo>`).
 - **Identificación:** perfil de GitHub y autoría de commits con nombre y apellido reales; protección en `main` requiriendo el check **Validaciones / quality**.
-- **Deploy:** [`render.yaml`](render.yaml) define el despliegue conectado de frontend y API mock en Render. Ver [`docs/deploy.md`](docs/deploy.md).
+- **Deploy:** [`render.yaml`](render.yaml) define el despliegue conectado de frontend y API mock en Render.
