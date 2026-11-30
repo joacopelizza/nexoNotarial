@@ -9,9 +9,10 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "format:write": "prettier --write \"src/**/*.ts\" \"web/**/*.ts\" \"web/**/*.tsx\" \"web/**/*.css\" \"tests/**/*.ts\" \"docs/**/*.md\" README.md package.json docker-compose.yml postman/*.json eslint.config.mjs tsconfig.json web/index.html",
+    "format:write": "prettier --write \"src/**/*.ts\" \"web/**/*.ts\" \"web/**/*.tsx\" \"web/**/*.css\" \"tests/**/*.ts\" \"e2e/**/*.ts\" playwright.config.ts \"docs/**/*.md\" README.md package.json docker-compose.yml postman/*.json eslint.config.mjs tsconfig.json web/index.html",
     "dev:web": "vite --config web/vite.config.ts",
     "build:web": "vite build --config web/vite.config.ts"
   },
@@ -37,6 +38,7 @@
     "uuid": "^11.1.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",

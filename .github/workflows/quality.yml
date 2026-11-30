@@ -16,7 +16,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run format:check
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm test
       - run: npm run build
       - run: npm run build:web
+      - run: npm run test:e2e

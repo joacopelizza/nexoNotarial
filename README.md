@@ -55,16 +55,18 @@ En modo mock, los cambios CRUD solo actualizan el estado temporal en memoria. Pa
 
 ## Validaciones y comandos
 
-| Comando                | Uso                            |
-| ---------------------- | ------------------------------ |
-| `npm run typecheck`    | Verificación de tipos          |
-| `npm run lint`         | ESLint                         |
-| `npm run format:check` | Comprobar formato con Prettier |
-| `npm run build`        | Compilar API                   |
-| `npm run build:web`    | Compilar frontend              |
-| `npm test`             | Suite Vitest existente         |
+| Comando                           | Uso                                      |
+| --------------------------------- | ---------------------------------------- |
+| `npm run typecheck`               | Verificación de tipos                    |
+| `npm run lint`                    | ESLint                                   |
+| `npm run format:check`            | Comprobar formato con Prettier           |
+| `npm run build`                   | Compilar API                             |
+| `npm run build:web`               | Compilar frontend                        |
+| `npm test`                        | Suite Vitest existente                   |
+| `npx playwright install chromium` | Instalar navegador para E2E              |
+| `npm run test:e2e`                | Pruebas E2E de navegador contra API mock |
 
-GitHub Actions ejecuta typecheck, lint y builds en pushes y pull requests a `main` y `dev`.
+Las pruebas E2E inician la API y el frontend con variables aisladas y `DEMO_MODE=true`; no necesitan PostgreSQL. GitHub Actions instala Chromium y ejecuta formato, typecheck, lint, pruebas unitarias, builds y E2E en pushes y pull requests a `main` y `dev`.
 
 ## Ramas y entregables
 
