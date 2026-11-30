@@ -13,6 +13,8 @@ type Section = (typeof sections)[number];
 type Entity = { id: string; [key: string]: unknown };
 type DocumentRow = {
   id: string;
+  createdAt?: string;
+  updatedAt?: string;
   titulo: string;
   numero: string | null;
   tipo: string;
@@ -21,8 +23,9 @@ type DocumentRow = {
   legajo?: { id: string; numero: string };
   prioridad?: { id: string; nombre: string };
   estado: string;
-  personas?: { nombre: string }[];
-  categorias?: { nombre: string }[];
+  personas?: { id: string; nombre: string }[];
+  categorias?: { id: string; nombre: string }[];
+  etiquetas?: { id: string; nombre: string }[];
   archivos?: { id: string; originalName: string }[];
   descripcion?: string;
 };
@@ -39,19 +42,66 @@ const api = async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
     const body = await response.json().catch(() => ({}));
     throw new Error(body.error ?? `Error ${response.status}`);
   }
-  return response.status === 204 ? (undefined as T) : response.json();
+  if (response.status === 204) return undefined as T;
+  const payload = await response.json();
+  if (payload && typeof payload === 'object' && 'data' in payload && 'code' in payload)
+    return (payload as { data: T }).data;
+  return payload as T;
 };
+
+async function fetchAllPages<T>(pathForPage: (page: number) => string): Promise<T[]> {
+  const all: T[] = [];
+  let page = 1;
+  let total = Number.POSITIVE_INFINITY;
+  while (all.length < total) {
+    const result = await api<{ rows: T[]; total: number }>(pathForPage(page));
+    all.push(...result.rows);
+    total = result.total;
+    if (!result.rows.length) break;
+    page += 1;
+  }
+  return all;
+}
+
+function exportReport(title: string, headers: string[], rows: string[][]) {
+  const escape = (value: string) =>
+    value
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;');
+  const report = window.open('', '_blank');
+  if (!report) return;
+  report.document.write(
+    `<!doctype html><html lang="es"><meta charset="utf-8"><title>${escape(title)}</title><style>body{font:14px Arial,sans-serif;padding:28px;color:#172033}h1{font-size:22px}p{color:#64748b}table{border-collapse:collapse;width:100%;margin-top:20px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#f1f5f9}@media print{button{display:none}}</style><h1>${escape(title)}</h1><p>Generado ${new Date().toLocaleString('es-AR')}</p><button id="print-button">Imprimir o guardar como PDF</button><table><thead><tr>${headers.map((h) => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${escape(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></html>`,
+  );
+  report.document.close();
+  report.document.getElementById('print-button')?.addEventListener('click', () => report.print());
+  report.opener = null;
+}
 
 function Login({ onLogin }: { onLogin: () => void }) {
   const [error, setError] = useState('');
   const [recovery, setRecovery] = useState(false);
+  const [registering, setRegistering] = useState(false);
   const [sent, setSent] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
     const data = new FormData(event.currentTarget);
     try {
-      if (recovery) {
+      if (registering) {
+        await api('/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: data.get('username'),
+            email: data.get('email'),
+            password: data.get('password'),
+          }),
+        });
+        setSent(true);
+        setRegistering(false);
+      } else if (recovery) {
         await api('/auth/recuperacion', {
           method: 'POST',
           body: JSON.stringify({ email: data.get('email') }),
@@ -77,13 +127,42 @@ function Login({ onLogin }: { onLogin: () => void }) {
       <form className="login-card" onSubmit={submit}>
         <div className="brand-mark">N</div>
         <p className="eyebrow">NEXO NOTARIAL</p>
-        <h1>{recovery ? 'Recuperá tu acceso.' : 'Tu escribanía, en orden.'}</h1>
-        <p className="muted">
+        <h1>
           {recovery
-            ? 'Te enviaremos un enlace temporal si el correo está registrado.'
-            : 'Ingresá para consultar documentos y legajos.'}
+            ? 'Recuperá tu acceso.'
+            : registering
+              ? 'Creá tu cuenta de prueba.'
+              : 'Tu escribanía, en orden.'}
+        </h1>
+        <p className="muted">
+          {registering
+            ? 'El registro se simula y solo dura durante esta demostración.'
+            : recovery
+              ? 'Te enviaremos un enlace temporal si el correo está registrado.'
+              : 'Ingresá para consultar documentos y legajos.'}
         </p>
-        {recovery ? (
+        {registering ? (
+          <>
+            <label>
+              Nombre de usuario
+              <input name="username" autoComplete="username" required minLength={3} />
+            </label>
+            <label>
+              Correo electrónico
+              <input name="email" type="email" autoComplete="email" required />
+            </label>
+            <label>
+              Contraseña
+              <input
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+              />
+            </label>
+          </>
+        ) : recovery ? (
           <label>
             Correo electrónico
             <input name="email" type="email" autoComplete="email" required />
@@ -102,7 +181,11 @@ function Login({ onLogin }: { onLogin: () => void }) {
         )}
         {sent && (
           <p className="success" role="status">
-            Si el correo está registrado, recibirás el enlace.
+            {registering
+              ? 'Cuenta de demostración creada.'
+              : recovery
+                ? 'Si el correo está registrado, recibirás el enlace.'
+                : 'Registro completado. Ya podés iniciar sesión.'}
           </p>
         )}
         {error && (
@@ -110,18 +193,39 @@ function Login({ onLogin }: { onLogin: () => void }) {
             {error}
           </p>
         )}
-        <button className="primary full">{recovery ? 'Solicitar enlace' : 'Iniciar sesión'}</button>
-        <button
-          type="button"
-          className="text-button auth-toggle"
-          onClick={() => {
-            setRecovery(!recovery);
-            setSent(false);
-            setError('');
-          }}
-        >
-          {recovery ? 'Volver al inicio de sesión' : '¿Olvidaste tu contraseña?'}
+        <button className="primary full">
+          {registering
+            ? 'Crear cuenta de prueba'
+            : recovery
+              ? 'Solicitar enlace'
+              : 'Iniciar sesión'}
         </button>
+        {!registering && (
+          <button
+            type="button"
+            className="text-button auth-toggle"
+            onClick={() => {
+              setRecovery(!recovery);
+              setSent(false);
+              setError('');
+            }}
+          >
+            {recovery ? 'Volver al inicio de sesión' : '¿Olvidaste tu contraseña?'}
+          </button>
+        )}
+        {!recovery && (
+          <button
+            type="button"
+            className="text-button auth-toggle"
+            onClick={() => {
+              setRegistering(!registering);
+              setSent(false);
+              setError('');
+            }}
+          >
+            {registering ? 'Ya tengo una cuenta' : 'Crear cuenta de prueba'}
+          </button>
+        )}
       </form>
     </main>
   );
@@ -129,11 +233,17 @@ function Login({ onLogin }: { onLogin: () => void }) {
 
 export function App() {
   const [user, setUser] = useState(false);
+  const [profile, setProfile] = useState({
+    name: 'Escribano de demostración',
+    email: 'demo@example.test',
+  });
+  const [profileOpen, setProfileOpen] = useState(false);
   const [section, setSection] = useState<Section>('Inicio');
   const [error, setError] = useState('');
   const loadSession = useCallback(async () => {
     try {
-      await api('/auth/me');
+      const session = await api<{ username: string; email: string }>('/auth/me');
+      setProfile({ name: session.username, email: session.email });
       const csrf = await api<{ token: string }>('/auth/csrf');
       sessionStorage.setItem('csrf', csrf.token);
       setUser(true);
@@ -185,13 +295,13 @@ export function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="profile">
+          <button className="profile profile-button" onClick={() => setProfileOpen(true)}>
             <span className="avatar">E</span>
             <span>
-              <b>Escribano</b>
-              <small>Cuenta principal</small>
+              <b>{profile.name}</b>
+              <small>{profile.email}</small>
             </span>
-          </div>
+          </button>
           <button className="nav-item logout" onClick={() => void logout()}>
             ↪ <span>Cerrar sesión</span>
           </button>
@@ -226,7 +336,58 @@ export function App() {
             <Priorities setError={setError} />
           )}
         </section>
+        <footer className="app-footer">
+          Nexo Notarial · Prototipo navegable · Los datos y operaciones de esta demo son simulados.
+        </footer>
       </main>
+      {profileOpen && (
+        <Modal title="Perfil del usuario" onClose={() => setProfileOpen(false)}>
+          <form
+            className="form-grid"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              try {
+                const saved = await api<{ username: string; email: string }>('/auth/profile', {
+                  method: 'PUT',
+                  body: JSON.stringify({ username: profile.name, email: profile.email }),
+                });
+                setProfile({ name: saved.username, email: saved.email });
+                setProfileOpen(false);
+              } catch (problem) {
+                setError(String(problem));
+              }
+            }}
+          >
+            <label>
+              Nombre
+              <input
+                value={profile.name}
+                onChange={(event) =>
+                  setProfile((current) => ({ ...current, name: event.target.value }))
+                }
+                required
+              />
+            </label>
+            <label>
+              Correo
+              <input
+                type="email"
+                value={profile.email}
+                onChange={(event) =>
+                  setProfile((current) => ({ ...current, email: event.target.value }))
+                }
+                required
+              />
+            </label>
+            <div className="form-actions span-two">
+              <button type="button" className="secondary" onClick={() => setProfileOpen(false)}>
+                Cancelar
+              </button>
+              <button className="primary">Guardar perfil</button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -351,6 +512,8 @@ function Documents({ setError }: { setError: (value: string) => void }) {
   const [legajos, setLegajos] = useState<Entity[]>([]);
   const [priorities, setPriorities] = useState<Entity[]>([]);
   const [categories, setCategories] = useState<Entity[]>([]);
+  const [people, setPeople] = useState<Entity[]>([]);
+  const [tags, setTags] = useState<Entity[]>([]);
   const [filters, setFilters] = useState({
     estado: '',
     legajoId: '',
@@ -388,6 +551,12 @@ function Documents({ setError }: { setError: (value: string) => void }) {
     void api<Entity[]>('/categorias')
       .then(setCategories)
       .catch(() => undefined);
+    void api<Entity[]>('/personas')
+      .then(setPeople)
+      .catch(() => undefined);
+    void api<Entity[]>('/etiquetas')
+      .then(setTags)
+      .catch(() => undefined);
   }, []);
   function setFilter(name: keyof typeof filters, value: string) {
     setPage(1);
@@ -401,6 +570,25 @@ function Documents({ setError }: { setError: (value: string) => void }) {
     } catch (e) {
       setError(String(e));
     }
+  }
+  async function exportDocuments() {
+    const all = await fetchAllPages<DocumentRow>((currentPage) => {
+      const params = new URLSearchParams({ page: String(currentPage), pageSize: '100' });
+      if (query.trim()) params.set('q', query.trim());
+      for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+      return `/documentos?${params.toString()}`;
+    });
+    exportReport(
+      'Reporte de documentos',
+      ['Título', 'Número', 'Tipo', 'Estado', 'Legajo'],
+      all.map((row) => [
+        row.titulo,
+        row.numero ?? '',
+        row.tipo,
+        row.estado,
+        row.legajo?.numero ?? '',
+      ]),
+    );
   }
   return (
     <>
@@ -417,6 +605,12 @@ function Documents({ setError }: { setError: (value: string) => void }) {
           />
         </div>
         <span className="muted result-count">{total} documentos</span>
+        <button
+          className="secondary"
+          onClick={() => void exportDocuments().catch((problem) => setError(String(problem)))}
+        >
+          Exportar PDF
+        </button>
         <button className="primary" onClick={() => setCreating(true)}>
           ＋ Nuevo documento
         </button>
@@ -537,6 +731,9 @@ function Documents({ setError }: { setError: (value: string) => void }) {
         <DocumentForm
           legajos={legajos}
           priorities={priorities}
+          categories={categories}
+          people={people}
+          tags={tags}
           onClose={() => setCreating(false)}
           onSave={async (body) => {
             const params = new URLSearchParams({ titulo: String(body.titulo) });
@@ -652,11 +849,19 @@ function DocumentTable({
 function DocumentForm({
   legajos,
   priorities,
+  categories,
+  people,
+  tags,
+  initial,
   onClose,
   onSave,
 }: {
   legajos: Entity[];
   priorities: Entity[];
+  categories: Entity[];
+  people: Entity[];
+  tags: Entity[];
+  initial?: DocumentRow;
   onClose: () => void;
   onSave: (body: Record<string, unknown>) => Promise<boolean>;
 }) {
@@ -676,6 +881,9 @@ function DocumentForm({
         descripcion: data.get('descripcion') || null,
         legajoId: data.get('legajoId'),
         prioridadId: data.get('prioridadId'),
+        personas: data.getAll('personas').map((id) => ({ id: String(id), rol: 'Interviniente' })),
+        categorias: data.getAll('categorias'),
+        etiquetas: data.getAll('etiquetas'),
       });
       if (saved) onClose();
     } catch (e) {
@@ -685,27 +893,32 @@ function DocumentForm({
     }
   }
   return (
-    <Modal title="Nuevo documento" onClose={onClose}>
+    <Modal title={initial ? 'Editar documento' : 'Nuevo documento'} onClose={onClose}>
       <form onSubmit={submit} className="form-grid">
         <label className="span-two">
           Nombre o título
-          <input name="titulo" required maxLength={220} />
+          <input name="titulo" defaultValue={initial?.titulo} required maxLength={220} />
         </label>
         <label>
           Número identificatorio
-          <input name="numero" />
+          <input name="numero" defaultValue={initial?.numero ?? ''} />
         </label>
         <label>
           Tipo de documento
-          <input name="tipo" required placeholder="Escritura, poder, certificado…" />
+          <input
+            name="tipo"
+            defaultValue={initial?.tipo}
+            required
+            placeholder="Escritura, poder, certificado…"
+          />
         </label>
         <label>
           Fecha de emisión
-          <input name="fechaEmision" type="date" />
+          <input name="fechaEmision" type="date" defaultValue={initial?.fechaEmision ?? ''} />
         </label>
         <label>
           Legajo
-          <select name="legajoId" required defaultValue="">
+          <select name="legajoId" required defaultValue={initial?.legajo?.id ?? ''}>
             <option value="" disabled>
               Seleccionar legajo
             </option>
@@ -718,7 +931,7 @@ function DocumentForm({
         </label>
         <label>
           Prioridad
-          <select name="prioridadId" required defaultValue="">
+          <select name="prioridadId" required defaultValue={initial?.prioridad?.id ?? ''}>
             <option value="" disabled>
               Seleccionar
             </option>
@@ -731,7 +944,49 @@ function DocumentForm({
         </label>
         <label className="span-two">
           Descripción u observaciones
-          <textarea name="descripcion" rows={3} />
+          <textarea name="descripcion" rows={3} defaultValue={initial?.descripcion ?? ''} />
+        </label>
+        <label>
+          Personas relacionadas
+          <select
+            name="personas"
+            multiple
+            defaultValue={initial?.personas?.map((item) => item.id) ?? []}
+          >
+            {people.map((item) => (
+              <option key={item.id} value={item.id}>
+                {String(item.nombre)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Categorías
+          <select
+            name="categorias"
+            multiple
+            defaultValue={initial?.categorias?.map((item) => item.id) ?? []}
+          >
+            {categories.map((item) => (
+              <option key={item.id} value={item.id}>
+                {String(item.nombre)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Etiquetas
+          <select
+            name="etiquetas"
+            multiple
+            defaultValue={initial?.etiquetas?.map((item) => item.id) ?? []}
+          >
+            {tags.map((item) => (
+              <option key={item.id} value={item.id}>
+                {String(item.nombre)}
+              </option>
+            ))}
+          </select>
         </label>
         {error && (
           <p className="error span-two" role="alert">
@@ -756,6 +1011,9 @@ function QuickView({ row, close }: { row: DocumentRow; close: () => void }) {
   const [files, setFiles] = useState(row.archivos ?? []);
   const [error, setError] = useState('');
   const [replaceId, setReplaceId] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [legajos, setLegajos] = useState<Entity[]>([]);
+  const [priorities, setPriorities] = useState<Entity[]>([]);
   const refresh = useCallback(async () => {
     const full = await api<DocumentRow>(`/documentos/${row.id}`);
     setDetail(full);
@@ -763,6 +1021,21 @@ function QuickView({ row, close }: { row: DocumentRow; close: () => void }) {
   }, [row.id]);
   useEffect(() => {
     void refresh().catch((e) => setError(String(e)));
+    void api<Entity[]>('/legajos')
+      .then(setLegajos)
+      .catch(() => undefined);
+    void api<Entity[]>('/prioridades')
+      .then(setPriorities)
+      .catch(() => undefined);
+    void api<Entity[]>('/categorias')
+      .then(setCategories)
+      .catch(() => undefined);
+    void api<Entity[]>('/personas')
+      .then(setPeople)
+      .catch(() => undefined);
+    void api<Entity[]>('/etiquetas')
+      .then(setTags)
+      .catch(() => undefined);
   }, [refresh]);
   async function updateStatus(value: string) {
     try {
@@ -814,9 +1087,17 @@ function QuickView({ row, close }: { row: DocumentRow; close: () => void }) {
       <div className="quickview">
         <p className="eyebrow">LEGAJO {detail.legajo?.numero ?? '—'}</p>
         <h2>{detail.titulo}</h2>
+        <p className="muted">ID: {detail.id}</p>
+        <button className="secondary" onClick={() => setEditing(true)}>
+          Editar documento
+        </button>
         <dl>
           <dt>Número</dt>
           <dd>{detail.numero ?? '—'}</dd>
+          <dt>Fecha de emisión</dt>
+          <dd>{detail.fechaEmision ?? '—'}</dd>
+          <dt>Fecha de incorporación</dt>
+          <dd>{new Date(detail.fechaIncorporacion).toLocaleDateString('es-AR')}</dd>
           <dt>Tipo</dt>
           <dd>{detail.tipo}</dd>
           <dt>Estado</dt>
@@ -837,10 +1118,22 @@ function QuickView({ row, close }: { row: DocumentRow; close: () => void }) {
           </dd>
           <dt>Prioridad</dt>
           <dd>{detail.prioridad?.nombre ?? '—'}</dd>
+          <dt>ID de prioridad</dt>
+          <dd>{detail.prioridad?.id ?? '—'}</dd>
+          <dt>ID de legajo</dt>
+          <dd>{detail.legajo?.id ?? '—'}</dd>
           <dt>Personas</dt>
           <dd>{detail.personas?.map((p) => p.nombre).join(', ') || '—'}</dd>
+          <dt>Categorías</dt>
+          <dd>{detail.categorias?.map((item) => item.nombre).join(', ') || '—'}</dd>
+          <dt>Etiquetas</dt>
+          <dd>{detail.etiquetas?.map((item) => item.nombre).join(', ') || '—'}</dd>
           <dt>Descripción</dt>
           <dd>{detail.descripcion || 'Sin descripción.'}</dd>
+          <dt>Creado</dt>
+          <dd>{detail.createdAt ? new Date(detail.createdAt).toLocaleString('es-AR') : '—'}</dd>
+          <dt>Actualizado</dt>
+          <dd>{detail.updatedAt ? new Date(detail.updatedAt).toLocaleString('es-AR') : '—'}</dd>
         </dl>
         <h3>Archivos digitales</h3>
         {files.map((file) => (
@@ -895,6 +1188,23 @@ function QuickView({ row, close }: { row: DocumentRow; close: () => void }) {
         )}
         <p className="muted">Vista rápida y consulta de archivos.</p>
       </div>
+      {editing && (
+        <DocumentForm
+          legajos={legajos}
+          priorities={priorities}
+          categories={categories}
+          people={people}
+          tags={tags}
+          initial={detail}
+          onClose={() => setEditing(false)}
+          onSave={async (body) => {
+            await api(`/documentos/${row.id}`, { method: 'PUT', body: JSON.stringify(body) });
+            setEditing(false);
+            await refresh();
+            return true;
+          }}
+        />
+      )}
     </Modal>
   );
 }
@@ -903,12 +1213,22 @@ function Legajos({ setError }: { setError: (value: string) => void }) {
   const [rows, setRows] = useState<Entity[]>([]);
   const [numero, setNumero] = useState('');
   const [loading, setLoading] = useState(false);
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [selected, setSelected] = useState<Entity | null>(null);
+  const [editNumber, setEditNumber] = useState('');
   const refresh = useCallback(
     () =>
-      api<Entity[]>('/legajos')
-        .then(setRows)
+      api<{ rows: Entity[]; total: number }>(
+        `/legajos?page=${page}&limit=10&q=${encodeURIComponent(query)}`,
+      )
+        .then((result) => {
+          setRows(result.rows);
+          setTotal(result.total);
+        })
         .catch((e) => setError(String(e))),
-    [setError],
+    [page, query, setError],
   );
   useEffect(() => {
     void refresh();
@@ -940,6 +1260,19 @@ function Legajos({ setError }: { setError: (value: string) => void }) {
       setError(String(e));
     }
   }
+  async function exportLegajos() {
+    const all = await fetchAllPages<Entity>(
+      (currentPage) => `/legajos?page=${currentPage}&limit=100&q=${encodeURIComponent(query)}`,
+    );
+    exportReport(
+      'Reporte de legajos',
+      ['Número', 'Documentos'],
+      all.map((row) => [
+        String(row.numero),
+        String(Array.isArray(row.documentos) ? row.documentos.length : 0),
+      ]),
+    );
+  }
   return (
     <>
       <div className="section-intro">
@@ -960,9 +1293,38 @@ function Legajos({ setError }: { setError: (value: string) => void }) {
           </button>
         </form>
       </div>
+      <div className="toolbar">
+        <input
+          aria-label="Buscar legajos"
+          placeholder="Buscar por número"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setPage(1);
+          }}
+        />
+        <span className="muted result-count">{total} legajos</span>
+        <button
+          className="secondary"
+          onClick={() => void exportLegajos().catch((problem) => setError(String(problem)))}
+        >
+          Exportar PDF
+        </button>
+      </div>
       <div className="card-list">
         {rows.map((row) => (
-          <article className="entity-card" key={row.id}>
+          <article
+            className="entity-card clickable"
+            key={row.id}
+            onClick={() => {
+              void api<Entity>(`/legajos/${row.id}`)
+                .then((detail) => {
+                  setSelected(detail);
+                  setEditNumber(String(detail.numero));
+                })
+                .catch((error) => setError(String(error)));
+            }}
+          >
             <div className="case-icon">▣</div>
             <div className="entity-info">
               <b>Legajo {String(row.numero)}</b>
@@ -973,7 +1335,10 @@ function Legajos({ setError }: { setError: (value: string) => void }) {
             <button
               className="icon-button"
               aria-label={`Eliminar legajo ${String(row.numero)}`}
-              onClick={() => void remove(row)}
+              onClick={(event) => {
+                event.stopPropagation();
+                void remove(row);
+              }}
             >
               ⌫
             </button>
@@ -983,6 +1348,67 @@ function Legajos({ setError }: { setError: (value: string) => void }) {
           <div className="panel empty">Todavía no hay legajos. Creá uno para comenzar.</div>
         )}
       </div>
+      <div className="pager">
+        <span>
+          {rows.length ? (page - 1) * 10 + 1 : 0}–{Math.min(page * 10, total)} de {total} legajos
+        </span>
+        <div>
+          <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            Anterior
+          </button>
+          <button disabled={page * 10 >= total} onClick={() => setPage(page + 1)}>
+            Siguiente
+          </button>
+        </div>
+      </div>
+      {selected && (
+        <Modal
+          title={`Detalle del legajo ${String(selected.numero)}`}
+          onClose={() => setSelected(null)}
+        >
+          <form
+            className="form-grid"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              try {
+                await api(`/legajos/${selected.id}`, {
+                  method: 'PUT',
+                  body: JSON.stringify({ numero: editNumber }),
+                });
+                setSelected(null);
+                await refresh();
+              } catch (error) {
+                setError(String(error));
+              }
+            }}
+          >
+            <p className="muted span-two">ID: {selected.id}</p>
+            <p className="muted span-two">
+              Creado: {String(selected.createdAt ?? '—')} · Actualizado:{' '}
+              {String(selected.updatedAt ?? '—')}
+            </p>
+            <label>
+              Número
+              <input
+                value={editNumber}
+                onChange={(event) => setEditNumber(event.target.value)}
+                required
+              />
+            </label>
+            <h3 className="span-two">Documentos asociados</h3>
+            {Array.isArray(selected.documentos) &&
+              selected.documentos.map((doc) => (
+                <p key={String((doc as Entity).id)}>{String((doc as Entity).titulo)}</p>
+              ))}
+            <div className="form-actions span-two">
+              <button type="button" className="secondary" onClick={() => setSelected(null)}>
+                Cerrar
+              </button>
+              <button className="primary">Guardar cambios</button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </>
   );
 }
@@ -990,12 +1416,31 @@ function Legajos({ setError }: { setError: (value: string) => void }) {
 function People({ setError }: { setError: (value: string) => void }) {
   const [rows, setRows] = useState<Entity[]>([]);
   const [name, setName] = useState('');
+  const [identificacion, setIdentificacion] = useState('');
+  const [email, setEmail] = useState('');
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [selected, setSelected] = useState<Entity | null>(null);
+  const [editPerson, setEditPerson] = useState({
+    nombre: '',
+    identificacion: '',
+    domicilio: '',
+    telefono: '',
+    email: '',
+    observaciones: '',
+  });
   const refresh = useCallback(
     () =>
-      api<Entity[]>('/personas')
-        .then(setRows)
+      api<{ rows: Entity[]; total: number }>(
+        `/personas?page=${page}&limit=10&q=${encodeURIComponent(query)}`,
+      )
+        .then((result) => {
+          setRows(result.rows);
+          setTotal(result.total);
+        })
         .catch((e) => setError(String(e))),
-    [setError],
+    [page, query, setError],
   );
   useEffect(() => {
     void refresh();
@@ -1003,8 +1448,17 @@ function People({ setError }: { setError: (value: string) => void }) {
   async function add(e: FormEvent) {
     e.preventDefault();
     try {
-      await api('/personas', { method: 'POST', body: JSON.stringify({ nombre: name }) });
+      await api('/personas', {
+        method: 'POST',
+        body: JSON.stringify({
+          nombre: name,
+          identificacion: identificacion || null,
+          email: email || null,
+        }),
+      });
       setName('');
+      setIdentificacion('');
+      setEmail('');
       await refresh();
     } catch (x) {
       setError(String(x));
@@ -1019,6 +1473,21 @@ function People({ setError }: { setError: (value: string) => void }) {
       setError(String(x));
     }
   }
+  async function exportPeople() {
+    const all = await fetchAllPages<Entity>(
+      (currentPage) => `/personas?page=${currentPage}&limit=100&q=${encodeURIComponent(query)}`,
+    );
+    exportReport(
+      'Reporte de personas',
+      ['Nombre', 'Identificación', 'Email', 'Teléfono'],
+      all.map((row) => [
+        String(row.nombre),
+        String(row.identificacion ?? ''),
+        String(row.email ?? ''),
+        String(row.telefono ?? ''),
+      ]),
+    );
+  }
   return (
     <>
       <div className="section-intro">
@@ -1026,15 +1495,46 @@ function People({ setError }: { setError: (value: string) => void }) {
           <h2>Personas</h2>
           <p>Registros reutilizables relacionados con documentos.</p>
         </div>
-        <form className="inline-form" onSubmit={add}>
+        <form className="inline-form people-form" onSubmit={add}>
           <input
             placeholder="Nombre y apellido o razón social"
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
           />
+          <input
+            placeholder="DNI, CUIT o CUIL (opcional)"
+            aria-label="DNI, CUIT o CUIL"
+            value={identificacion}
+            onChange={(e) => setIdentificacion(e.target.value)}
+          />
+          <input
+            type="email"
+            placeholder="Correo electrónico (opcional)"
+            aria-label="Correo electrónico"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
           <button className="primary">＋ Agregar persona</button>
         </form>
+      </div>
+      <div className="toolbar">
+        <input
+          aria-label="Buscar personas"
+          placeholder="Buscar por nombre, identificación o email"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setPage(1);
+          }}
+        />
+        <span className="muted result-count">{total} personas</span>
+        <button
+          className="secondary"
+          onClick={() => void exportPeople().catch((problem) => setError(String(problem)))}
+        >
+          Exportar PDF
+        </button>
       </div>
       <div className="panel">
         <table>
@@ -1049,7 +1549,20 @@ function People({ setError }: { setError: (value: string) => void }) {
           <tbody>
             {rows.map((row) => (
               <tr key={row.id}>
-                <td>
+                <td
+                  className="clickable"
+                  onClick={() => {
+                    setSelected(row);
+                    setEditPerson({
+                      nombre: String(row.nombre ?? ''),
+                      identificacion: String(row.identificacion ?? ''),
+                      domicilio: String(row.domicilio ?? ''),
+                      telefono: String(row.telefono ?? ''),
+                      email: String(row.email ?? ''),
+                      observaciones: String(row.observaciones ?? ''),
+                    });
+                  }}
+                >
                   <b>{String(row.nombre)}</b>
                 </td>
                 <td>{String(row.identificacion ?? '—')}</td>
@@ -1075,6 +1588,75 @@ function People({ setError }: { setError: (value: string) => void }) {
           </tbody>
         </table>
       </div>
+      <div className="pager">
+        <span>
+          {rows.length ? (page - 1) * 10 + 1 : 0}–{Math.min(page * 10, total)} de {total} personas
+        </span>
+        <div>
+          <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            Anterior
+          </button>
+          <button disabled={page * 10 >= total} onClick={() => setPage(page + 1)}>
+            Siguiente
+          </button>
+        </div>
+      </div>
+      {selected && (
+        <Modal title={`Detalle de ${String(selected.nombre)}`} onClose={() => setSelected(null)}>
+          <form
+            className="form-grid"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              try {
+                await api(`/personas/${selected.id}`, {
+                  method: 'PUT',
+                  body: JSON.stringify(editPerson),
+                });
+                setSelected(null);
+                await refresh();
+              } catch (error) {
+                setError(String(error));
+              }
+            }}
+          >
+            <p className="muted span-two">ID: {selected.id}</p>
+            <p className="muted span-two">
+              Creado: {String(selected.createdAt ?? '—')} · Actualizado:{' '}
+              {String(selected.updatedAt ?? '—')}
+            </p>
+            {Object.entries(editPerson).map(([key, value]) => (
+              <label key={key}>
+                {
+                  (
+                    {
+                      nombre: 'Nombre',
+                      identificacion: 'Identificación',
+                      domicilio: 'Domicilio',
+                      telefono: 'Teléfono',
+                      email: 'Email',
+                      observaciones: 'Observaciones',
+                    } as Record<string, string>
+                  )[key]
+                }
+                <input
+                  value={value}
+                  type={key === 'email' ? 'email' : 'text'}
+                  onChange={(event) =>
+                    setEditPerson((previous) => ({ ...previous, [key]: event.target.value }))
+                  }
+                  required={key === 'nombre'}
+                />
+              </label>
+            ))}
+            <div className="form-actions span-two">
+              <button type="button" className="secondary" onClick={() => setSelected(null)}>
+                Cerrar
+              </button>
+              <button className="primary">Guardar cambios</button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </>
   );
 }

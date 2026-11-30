@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: nexo-notarial-prototipo
+    runtime: docker
+    dockerfilePath: ./Dockerfile.api
+    dockerContext: .
+    healthCheckPath: /api/salud
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_MODE
+        value: 'true'
+      - key: DATABASE_URL
+        value: postgres://demo:demo@localhost:5432/demo
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: INITIAL_USERNAME
+        value: escribano-demo
+      - key: INITIAL_EMAIL
+        value: demo@example.test
+      - key: INITIAL_PASSWORD
+        value: demo-password-not-used
+      - key: FRONTEND_ORIGIN
+        value: https://nexo-notarial-prototipo.onrender.com
+      - key: UPLOAD_DIR
+        value: /tmp/nexo-uploads
