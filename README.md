@@ -1,83 +1,82 @@
 # Nexo Notarial
 
-Prototipo navegable para organizar documentos de una escribanía. La interfaz usa React/Vite; la API usa Express/TypeScript. Para la cursada el modo de entrega es una API mock con datos en memoria: login, registro, recuperación y CRUD se simulan y no escriben en PostgreSQL.
+Prototipo navegable para la gestión documental de una escribanía. El modo de entrega usa una API mock en memoria (`DEMO_MODE=true`): login, registro, recuperación de contraseña, perfil y operaciones CRUD se simulan sin escribir en PostgreSQL.
 
-La [matriz de requisitos](docs/requisitos-prototipo.md) detalla el estado de cada punto. El [diagrama entidad-relación](docs/entidad-relacion.svg), la [documentación de API](docs/api.md), el [backlog](docs/backlog.md) y la colección Postman están en el repositorio.
+## Documentación y entregables
 
-## Iniciar el prototipo local
+- [Matriz de requisitos y convenciones](docs/requisitos-prototipo.md)
+- [Documentación de la API](docs/api.md)
+- [Guía de despliegue](docs/deploy.md)
+- [Diagrama entidad-relación](docs/entidad-relacion.svg)
+- Colección y ambiente Postman: [`postman/Nexo-Notarial.postman_collection.json`](postman/Nexo-Notarial.postman_collection.json) y [`postman/Nexo-Notarial.local.postman_environment.json`](postman/Nexo-Notarial.local.postman_environment.json)
+- Variables de entorno de ejemplo: [`sample.env`](sample.env) y [`.env.example`](.env.example)
 
-Requisitos: Node.js 20.19+ y npm 11+. No se necesita iniciar PostgreSQL para el prototipo.
+## Tecnologías
 
-1. Copiá `sample.env` a `.env` (o `.env.example` en sistemas que prefieran ese nombre). No subas `.env` al repositorio.
-2. Conservá `DEMO_MODE=true` en `.env`.
+- **Frontend:** React 18, TypeScript, Vite.
+- **Backend:** Node.js 20.19+, Express, TypeScript, Zod, Helmet, CORS, Express Session, Multer, Nodemailer, Sequelize + PostgreSQL (modo persistente opcional).
+- **Testing y calidad:** Vitest, Supertest, Playwright (E2E en Chromium), ESLint, Prettier, GitHub Actions.
+- **Infraestructura y herramientas:** Docker, Docker Compose, Nginx, Render Blueprint (`render.yaml`), Postman.
+
+## Estructura del proyecto
+
+```text
+├── .github/workflows/   # CI con validaciones automáticas (quality.yml)
+├── db/migrations/       # Migraciones SQL para el modo persistente
+├── docker/              # Configuración de Nginx para el contenedor web
+├── docs/                # API, despliegue, matriz de requisitos y diagrama ER
+├── e2e/                 # Pruebas end-to-end en navegador (Playwright, *.spec.ts)
+├── postman/             # Colección y ambiente local exportados en JSON
+├── scripts/             # Utilidades locales (dev-up.ps1)
+├── src/                 # Backend Express/TypeScript (config, domain, middleware, models, routes)
+├── tests/               # Pruebas unitarias y de rutas HTTP (Vitest, *.test.ts)
+└── web/                 # Frontend React + Vite + TypeScript
+```
+
+Por convención, las pruebas E2E (`e2e/*.spec.ts` con Playwright) viven separadas de las pruebas unitarias y de API (`tests/*.test.ts` con Vitest), cada una con su propia configuración (`playwright.config.ts` y `vitest.config.ts`).
+
+## Cómo levantar localmente
+
+Requisitos: Node.js 20.19+ y npm 11+. No se necesita PostgreSQL en modo prototipo.
+
+1. Copiá `sample.env` a `.env` (`.env` está ignorado en Git).
+2. Verificá `DEMO_MODE=true` en `.env`.
 3. Instalá dependencias: `npm ci`.
-4. En una terminal ejecutá `npm run dev` para iniciar la API.
-5. En otra terminal ejecutá `npm run dev:web` para iniciar Vite.
-6. Abrí <http://localhost:5173>.
+4. Iniciá la API en una terminal: `npm run dev` (`http://localhost:3000`).
+5. Iniciá el frontend en otra terminal: `npm run dev:web` (`http://localhost:5173`).
 
-En el login, cualquier usuario y contraseña no vacíos sirven para simular el acceso. El registro también se simula. Los registros de muestra se pueden crear, editar y borrar durante la sesión de la API; vuelven a sus valores iniciales al reiniciar el servidor. La recuperación no envía correos.
-
-## Iniciar con Docker
-
-Copiá `sample.env` a `.env` y ejecutá:
+Con Docker (`http://localhost:8080`):
 
 ```sh
 docker compose up --build
 ```
 
-Abrí <http://localhost:8080>. `DEMO_MODE=true` evita conectar o migrar PostgreSQL. La base se encuentra en un perfil separado para mantener el recorrido de evaluación sin escrituras.
+> El modo con base de datos (`DEMO_MODE=false`) está disponible de forma opcional con `docker compose --profile postgres -f docker-compose.yml -f docker-compose.postgres.yml up --build` usando credenciales privadas en `.env`.
 
-## Entidades y navegación
+## Alcance funcional del prototipo
 
-- **Documentos:** búsqueda, filtros, ordenamiento, paginado, detalle, relaciones con legajo/personas/categorías/etiquetas, edición y eliminación.
-- **Legajos:** búsqueda, paginado, detalle con documentos relacionados y edición.
-- **Personas:** búsqueda por nombre/identificación/contacto, paginado, detalle y edición de todos los campos.
-- Las tres entidades principales ofrecen reporte imprimible que el navegador puede guardar como PDF.
-- Inicio incluye accesos rápidos; el menú lateral permite navegar por documentos, legajos, personas y catálogos.
-
-## API
-
-La API se puede consultar en `/api` y `/api/v1`. Rutas principales: `/salud`, `/auth/*`, `/documentos`, `/legajos`, `/personas`, `/categorias`, `/etiquetas`, `/prioridades` y `/archivos`.
-
-Ejemplos de listados ordenados y paginados:
-
-```http
-GET /api/v1/personas?q=fernandez&page=1&limit=10&sortBy=nombre&order=asc
-GET /api/v1/legajos?$page=1&limit=10&sortBy=numero&order=desc
-GET /api/v1/documentos?q=poder&page=1&pageSize=10&sortBy=titulo&order=asc
-```
-
-En modo mock, los cambios CRUD solo actualizan el estado temporal en memoria. Para detalles de respuesta, filtros, códigos HTTP y ejemplos, consultá [`docs/api.md`](docs/api.md). La colección exportada de Postman y el ambiente local están en `postman/`.
-
-## Variables de entorno y modo persistente
-
-`.env` está ignorado por Git. `sample.env` y `.env.example` contienen valores de demostración, nunca secretos de producción. `DEMO_MODE=true` es el valor recomendado para evaluación. El modo con PostgreSQL está disponible para desarrollo funcional: configurá `DEMO_MODE=false`, `DATABASE_URL`, `DB_PASSWORD` y una contraseña inicial segura; luego ejecutá `docker compose --profile postgres -f docker-compose.yml -f docker-compose.postgres.yml up --build`. Ese modo sí persiste los cambios y no se debe usar para demostrar el requisito mock.
+- **Autenticación simulada:** login (cualquier usuario y contraseña no vacíos), registro, recuperación de contraseña y edición de perfil.
+- **Navegación global:** header, menú lateral, footer, panel inicial con accesos rápidos y listados recientes.
+- **Entidades principales:** **Documentos**, **Legajos** y **Personas**, con listados paginados, búsqueda, ordenamiento, vista de detalle en formulario editable, CRUD mock en memoria y reporte imprimible/exportable a PDF.
+- **API (`/api` y `/api/v1`):** endpoints CRUD, filtros, orden y paginado para entidades y catálogos (`/categorias`, `/etiquetas`, `/prioridades`, `/estados`), con formato unificado `{ msg, code, data }`.
 
 ## Validaciones y comandos
 
-| Comando                           | Uso                                      |
-| --------------------------------- | ---------------------------------------- |
-| `npm run typecheck`               | Verificación de tipos                    |
-| `npm run lint`                    | ESLint                                   |
-| `npm run format:check`            | Comprobar formato con Prettier           |
-| `npm run build`                   | Compilar API                             |
-| `npm run build:web`               | Compilar frontend                        |
-| `npm test`                        | Suite Vitest existente                   |
-| `npx playwright install chromium` | Instalar navegador para E2E              |
-| `npm run test:e2e`                | Pruebas E2E de navegador contra API mock |
+| Comando                           | Uso                                         |
+| --------------------------------- | ------------------------------------------- |
+| `npm run format:check`            | Comprobar formato con Prettier              |
+| `npm run typecheck`               | Verificación de tipos TypeScript            |
+| `npm run lint`                    | Linter ESLint                               |
+| `npm test`                        | Pruebas unitarias y de rutas API (Vitest)   |
+| `npm run build`                   | Compilar backend (`dist/`)                  |
+| `npm run build:web`               | Compilar frontend (`web-dist/`)             |
+| `npx playwright install chromium` | Instalar navegador para E2E (una sola vez)  |
+| `npm run test:e2e`                | Pruebas E2E en navegador contra la API mock |
 
-Las pruebas E2E inician la API y el frontend con variables aisladas y `DEMO_MODE=true`; no necesitan PostgreSQL. GitHub Actions instala Chromium y ejecuta formato, typecheck, lint, pruebas unitarias, builds y E2E en pushes y pull requests a `main` y `dev`.
+El workflow [`.github/workflows/quality.yml`](.github/workflows/quality.yml) ejecuta formato, typecheck, lint, pruebas unitarias, builds y E2E en cada push o pull request hacia `main` y `dev`.
 
-## Ramas y entregables
+## Convenciones de Git y deploy
 
-- `main`: producción; `dev`: desarrollo; rama individual: `alumno/<nombre-o-legajo>` o identificador de ticket.
-- Configurá el nombre real en tu perfil de GitHub y en la autoría de commits.
-- Activá protección de `main` y requerí el workflow **Validaciones / quality**.
-- Diagrama ER: `docs/entidad-relacion.svg`.
-- Colección Postman: `postman/Nexo-Notarial.postman_collection.json`.
-- Ejemplo de entorno: `sample.env`.
-- Tablero: agregar URL y permisos del Trello/Jira del equipo a la matriz de requisitos.
-
-## Deploy
-
-`render.yaml` configura un servicio Docker con frontend y API mock en el mismo origen. Para publicar, conectá el repositorio en Render y usá **New → Blueprint** sobre este archivo; Render crea el servicio y la URL pública. Después de publicar, registrar las URLs de frontend/API en [`docs/deploy.md`](docs/deploy.md) y la matriz de requisitos. No se guardan credenciales de proveedor en Git.
+- **Ramas:** `main` (producción), `dev` (desarrollo) y rama individual por alumno/ticket (`alumno/<nombre-o-legajo>`).
+- **Identificación:** perfil de GitHub y autoría de commits con nombre y apellido reales; protección en `main` requiriendo el check **Validaciones / quality**.
+- **Deploy:** [`render.yaml`](render.yaml) define el despliegue conectado de frontend y API mock en Render. Ver [`docs/deploy.md`](docs/deploy.md).

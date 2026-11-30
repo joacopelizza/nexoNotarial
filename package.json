@@ -12,7 +12,7 @@
     "test:e2e": "playwright test",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "format:write": "prettier --write \"src/**/*.ts\" \"web/**/*.ts\" \"web/**/*.tsx\" \"web/**/*.css\" \"tests/**/*.ts\" \"e2e/**/*.ts\" playwright.config.ts \"docs/**/*.md\" README.md package.json docker-compose.yml postman/*.json eslint.config.mjs tsconfig.json web/index.html",
+    "format:write": "prettier --write \"src/**/*.ts\" \"web/**/*.ts\" \"web/**/*.tsx\" \"web/**/*.css\" \"tests/**/*.ts\" \"e2e/**/*.ts\" playwright.config.ts vitest.config.ts \"docs/**/*.md\" README.md package.json docker-compose.yml postman/*.json eslint.config.mjs tsconfig.json web/index.html .github/workflows/quality.yml",
     "dev:web": "vite --config web/vite.config.ts",
     "build:web": "vite build --config web/vite.config.ts"
   },
