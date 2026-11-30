@@ -75,4 +75,4 @@ El workflow [`.github/workflows/quality.yml`](.github/workflows/quality.yml) eje
 
 - **Ramas:** `main` (producción), `dev` (desarrollo) y rama individual por alumno/ticket (`alumno/<nombre-o-legajo>`).
 - **Identificación:** perfil de GitHub y autoría de commits con nombre y apellido reales; protección en `main` requiriendo el check **Validaciones / quality**.
-- **Deploy:** [`render.yaml`](render.yaml) define el despliegue conectado de frontend y API mock en Render.
+- **Deploy:** [`render.yaml`](render.yaml) define dos servicios en Render: el frontend estático (`nexo-notarial-frontend`) y la API mock (`nexo-notarial-prototipo`). El frontend reescribe `/api/*` hacia la API para mantener las llamadas del navegador en el mismo origen.

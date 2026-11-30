@@ -11,6 +11,8 @@ services:
         value: production
       - key: DEMO_MODE
         value: 'true'
+      - key: SERVE_FRONTEND
+        value: 'false'
       - key: DATABASE_URL
         value: postgres://demo:demo@localhost:5432/demo
       - key: SESSION_SECRET
@@ -22,6 +24,18 @@ services:
       - key: INITIAL_PASSWORD
         value: demo-password-not-used
       - key: FRONTEND_ORIGIN
-        value: https://nexo-notarial-prototipo.onrender.com
+        value: https://nexo-notarial-frontend.onrender.com
       - key: UPLOAD_DIR
         value: /tmp/nexo-uploads
+  - type: web
+    name: nexo-notarial-frontend
+    runtime: static
+    buildCommand: npm ci && npm run build:web
+    staticPublishPath: ./web-dist
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://nexo-notarial-prototipo.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
