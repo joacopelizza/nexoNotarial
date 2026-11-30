@@ -85,13 +85,17 @@ apiRouter.get('/estados', (_req, res) => res.json(documentStates));
 apiRouter.get('/legajos', async (req, res, next) => {
   try {
     const options = listOptions(req, ['numero']);
-    const result = await Legajo.findAndCountAll({
+    const query = {
       where: options.where,
       include: [{ model: DocumentRecord, as: 'documentos', attributes: ['id'] }],
-      order: [[options.sortBy, options.order]],
-      ...(options.paginated
-        ? { limit: options.limit, offset: (options.page - 1) * options.limit, distinct: true }
-        : {}),
+      order: [[options.sortBy, options.order]] as [string, string][],
+    };
+    if (!options.paginated) return res.json(await Legajo.findAll(query));
+    const result = await Legajo.findAndCountAll({
+      ...query,
+      limit: options.limit,
+      offset: (options.page - 1) * options.limit,
+      distinct: true,
     });
     sendList(res, result.rows, result.count, options.page, options.limit, options.paginated);
   } catch (e) {
@@ -148,12 +152,15 @@ apiRouter.delete('/legajos/:id', async (req, res, next) => {
 apiRouter.get('/personas', async (req, res, next) => {
   try {
     const options = listOptions(req, ['nombre', 'identificacion', 'email', 'telefono']);
-    const result = await Person.findAndCountAll({
+    const query = {
       where: options.where,
-      order: [[options.sortBy, options.order]],
-      ...(options.paginated
-        ? { limit: options.limit, offset: (options.page - 1) * options.limit }
-        : {}),
+      order: [[options.sortBy, options.order]] as [string, string][],
+    };
+    if (!options.paginated) return res.json(await Person.findAll(query));
+    const result = await Person.findAndCountAll({
+      ...query,
+      limit: options.limit,
+      offset: (options.page - 1) * options.limit,
     });
     sendList(res, result.rows, result.count, options.page, options.limit, options.paginated);
   } catch (e) {

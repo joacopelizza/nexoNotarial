@@ -7,6 +7,7 @@ describe('API HTTP y protección de rutas', () => {
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
+    process.env.DEMO_MODE = 'false';
     process.env.DATABASE_URL = 'postgres://test:test@localhost:5432/test';
     process.env.SESSION_SECRET = 'a-long-test-session-secret-with-more-than-32-chars';
     process.env.INITIAL_USERNAME = 'test-user';
